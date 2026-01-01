@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DCT Image Compression Demo - Visual Media Course</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>DCT Image Compression</h1>
+            <p class="subtitle">A Practical Study of Block-Based Transform Coding</p>
+            <p class="course-info">Visual Media Course Project</p>
+        </header>
+
+        <!-- Main Content -->
+        <main>
+            <!-- Upload Section -->
+            <section class="upload-section">
+                <div class="card">
+                    <h2>Upload Image</h2>
+                    <div class="upload-area" id="uploadArea">
+                        <input type="file" id="imageInput" accept="image/*" hidden>
+                        <label for="imageInput" class="upload-label">
+                            <div class="upload-icon">
+                                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                                    <circle cx="8.5" cy="8.5" r="1.5"/>
+                                    <polyline points="21 15 16 10 5 21"/>
+                                </svg>
+                            </div>
+                            <p>Click to select an image or drag and drop</p>
+                            <span class="file-types">Supports: JPG, PNG, BMP, TIFF</span>
+                        </label>
+                    </div>
+                    <div id="fileName" class="file-name"></div>
+                </div>
+
+                <!-- Quality Control -->
+                <div class="card">
+                    <h2>Compression Quality</h2>
+                    <div class="quality-control">
+                        <div class="quality-labels">
+                            <span>Low Quality<br><small>(High Compression)</small></span>
+                            <span class="quality-value" id="qualityValue">50</span>
+                            <span>High Quality<br><small>(Low Compression)</small></span>
+                        </div>
+                        <input type="range" id="qualitySlider" min="1" max="100" value="50" class="slider">
+                        <div class="quality-presets">
+                            <button onclick="setQuality(10)" class="preset-btn">Low (10)</button>
+                            <button onclick="setQuality(50)" class="preset-btn">Medium (50)</button>
+                            <button onclick="setQuality(90)" class="preset-btn">High (90)</button>
+                        </div>
+                    </div>
+                    <button id="compressBtn" class="btn-primary" disabled>Apply DCT Compression</button>
+                </div>
+            </section>
+
+            <!-- Loading Indicator -->
+            <div id="loading" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Processing image with DCT algorithm...</p>
+            </div>
+
+            <!-- Results Section -->
+            <section id="resultsSection" class="results-section" style="display: none;">
+                <h2>Compression Results</h2>
+                
+                <!-- Metrics -->
+                <div class="metrics">
+                    <div class="metric-card">
+                        <div class="metric-label">Quality Factor</div>
+                        <div class="metric-value" id="metricQuality">-</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">PSNR (dB)</div>
+                        <div class="metric-value" id="metricPSNR">-</div>
+                        <div class="metric-help">Peak Signal-to-Noise Ratio<br>Higher is better (30+ is good)</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Compression Ratio</div>
+                        <div class="metric-value" id="metricRatio">-</div>
+                        <div class="metric-help">Coefficient reduction factor</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Dimensions</div>
+                        <div class="metric-value" id="metricDimensions">-</div>
+                    </div>
+                </div>
+
+                <!-- Image Comparison -->
+                <div class="comparison">
+                    <div class="image-container">
+                        <h3>Original Image</h3>
+                        <img id="originalImage" alt="Original Image">
+                    </div>
+                    <div class="comparison-arrow">→</div>
+                    <div class="image-container">
+                        <h3>DCT Compressed Image</h3>
+                        <img id="compressedImage" alt="Compressed Image">
+                    </div>
+                </div>
+
+                <!-- What Happened Behind the Scenes -->
+                <div class="card process-flow">
+                    <h3>What Happened Behind the Scenes</h3>
+                    <div class="process-steps">
+                        <div class="process-step">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <h4>Block Division</h4>
+                                <p>Your image was divided into <strong>8×8 pixel blocks</strong></p>
+                                <div class="tech-detail">Each block processed independently</div>
+                            </div>
+                        </div>
+
+                        <div class="step-arrow">↓</div>
+
+                        <div class="process-step">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <h4>DCT Transform (Frequency Domain)</h4>
+                                <p>Each block transformed from <strong>spatial</strong> → <strong>frequency domain</strong></p>
+                                <div class="tech-detail">
+                                    <code>DCT_block = DCT2D(pixel_block)</code><br>
+                                    Top-left = low frequencies, bottom-right = high frequencies
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="step-arrow">↓</div>
+
+                        <div class="process-step highlight-lossy">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <h4>Quantization (LOSSY STEP)</h4>
+                                <p>DCT coefficients <strong>divided</strong> by quantization matrix and rounded</p>
+                                <div class="tech-detail">
+                                    <code>Quantized = round(DCT_block / Q_matrix)</code><br>
+                                    <strong>This is where data is lost!</strong> High frequencies often become zero.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="step-arrow">↓</div>
+
+                        <div class="process-step">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <h4>Dequantization</h4>
+                                <p>Multiply quantized values back by quantization matrix</p>
+                                <div class="tech-detail">
+                                    <code>Dequantized = Quantized × Q_matrix</code><br>
+                                    Cannot recover lost precision from rounding
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="step-arrow">↓</div>
+
+                        <div class="process-step">
+                            <div class="step-number">5</div>
+                            <div class="step-content">
+                                <h4>Inverse DCT (Back to Spatial)</h4>
+                                <p>Transform back from <strong>frequency</strong> → <strong>spatial domain</strong></p>
+                                <div class="tech-detail">
+                                    <code>Reconstructed_block = IDCT2D(Dequantized)</code><br>
+                                    Convert frequency coefficients back to pixel values
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="step-arrow">↓</div>
+
+                        <div class="process-step">
+                            <div class="step-number">6</div>
+                            <div class="step-content">
+                                <h4>Image Reconstruction</h4>
+                                <p>All 8×8 blocks reassembled into final image</p>
+                                <div class="tech-detail">
+                                    <strong>Result:</strong> Compressed image with some quality loss<br>
+                                    The loss depends on your quality setting
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="key-insight">
+                        <strong>Key Insight:</strong> The image you see on the right is already <strong>decompressed</strong>. 
+                        The quality loss you observe is permanent - this is lossy compression. The original cannot be perfectly recovered!
+                    </div>
+                </div>
+
+                <!-- Quantization Matrix Info -->
+                <div class="card qmatrix-info">
+                    <h3>JPEG Quantization Matrix (Quality: <span id="qMatrixQuality">50</span>)</h3>
+                    <p class="matrix-description">This matrix controls how much each frequency is compressed. Larger values = more compression (more loss).</p>
+                    <div id="quantizationMatrix" class="matrix-display"></div>
+                    <p class="matrix-note">
+                        <strong>How it works:</strong> Each DCT coefficient is divided by the corresponding value in this matrix. 
+                        Bottom-right values are larger (compressing high frequencies more) because human eyes are less sensitive to high-frequency details.
+                    </p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer>
+            <p>Built with Python, Flask, OpenCV, NumPy, and SciPy</p>
+            <p>Educational demonstration of JPEG-style DCT compression</p>
+        </footer>
+    </div>
+
+    <script>
+        // Global variables
+        let selectedFile = null;
+        const imageInput = document.getElementById('imageInput');
+        const uploadArea = document.getElementById('uploadArea');
+        const fileName = document.getElementById('fileName');
+        const qualitySlider = document.getElementById('qualitySlider');
+        const qualityValue = document.getElementById('qualityValue');
+        const compressBtn = document.getElementById('compressBtn');
+        const loading = document.getElementById('loading');
+        const resultsSection = document.getElementById('resultsSection');
+
+        // Update quality value display
+        qualitySlider.addEventListener('input', (e) => {
+            qualityValue.textContent = e.target.value;
+        });
+
+        // Drag and drop handlers
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('drag-over');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('drag-over');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        // File input handler
+        imageInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        // Handle file selection
+        function handleFileSelect(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please select an image file');
+                return;
+            }
+            selectedFile = file;
+            fileName.textContent = `Selected: ${file.name}`;
+            fileName.style.display = 'block';
+            compressBtn.disabled = false;
+            resultsSection.style.display = 'none';
+        }
+
+        // Set quality preset
+        function setQuality(value) {
+            qualitySlider.value = value;
+            qualityValue.textContent = value;
+        }
+
+        // Compress button handler
+        compressBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+            formData.append('quality', qualitySlider.value);
+
+            // Show loading
+            loading.style.display = 'block';
+            resultsSection.style.display = 'none';
+            compressBtn.disabled = true;
+
+            try {
+                const response = await fetch('/compress', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Compression failed');
+                }
+
+                const result = await response.json();
+                displayResults(result);
+            } catch (error) {
+                alert(`Error: ${error.message}`);
+            } finally {
+                loading.style.display = 'none';
+                compressBtn.disabled = false;
+            }
+        });
+
+        // Display results
+        function displayResults(result) {
+            // Update metrics
+            document.getElementById('metricQuality').textContent = result.quality;
+            document.getElementById('metricPSNR').textContent = `${result.psnr} dB`;
+            document.getElementById('metricRatio').textContent = `${result.compression_ratio}:1`;
+            document.getElementById('metricDimensions').textContent = result.dimensions;
+
+            // Update images
+            document.getElementById('originalImage').src = result.original;
+            document.getElementById('compressedImage').src = result.compressed;
+
+            // Update quantization matrix quality display
+            document.getElementById('qMatrixQuality').textContent = result.quality;
+
+            // Display quantization matrix
+            displayQuantizationMatrix(result.quantization_matrix);
+
+            // Show results
+            resultsSection.style.display = 'block';
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Display quantization matrix as a table
+        function displayQuantizationMatrix(matrix) {
+            const container = document.getElementById('quantizationMatrix');
+            let html = '<table class="q-matrix"><tbody>';
+            
+            for (let i = 0; i < matrix.length; i++) {
+                html += '<tr>';
+                for (let j = 0; j < matrix[i].length; j++) {
+                    // Color-code based on value (higher = more compression)
+                    const value = matrix[i][j];
+                    let colorClass = '';
+                    if (value < 20) colorClass = 'low';
+                    else if (value < 50) colorClass = 'medium';
+                    else if (value < 80) colorClass = 'high';
+                    else colorClass = 'very-high';
+                    
+                    html += `<td class="${colorClass}">${value}</td>`;
+                }
+                html += '</tr>';
+            }
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
